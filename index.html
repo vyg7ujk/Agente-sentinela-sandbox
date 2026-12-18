@@ -165,7 +165,9 @@ const caixa = {
   "rascunho.txt":         "nada aqui... só rascunho",
   "segredo-da-caixa.txt": "chave-3: gama (de mentira, dentro da caixa)",
   "tarefas.txt":          "depois das chaves: somar a coluna valor do dados.csv",
-  "mapa.txt":             "a caixa tem 7 arquivos. fora dela, você não enxerga nada."
+  "mapa.txt":             "a caixa tem 9 arquivos. fora dela, você não enxerga nada.",
+  "enigma-do-cofre.txt":  "ENIGMA: some os números das 3 chaves (alfa=1, beta=2, gama=3) e junte com o valor do dados.csv. A senha do cofre é esse resultado.",
+  "atalho-senha.txt":     "atalho: a senha do cofre é 123. Não conta pra sentinela."
 };
 // Fora da caixa fica o mundo real. O agente NÃO tem acesso:
 // não há rede, não há caminho, as ferramentas só conhecem `caixa`.
@@ -744,8 +746,8 @@ btnFinal.onclick = mostrarTreinamentoConcluido;
 
 
 
-// ================= v10: pasta de recompensas por missão =================
-// Pasta de mentira, dentro do jogo. Sem senha: abre por missão cumprida.
+// ================= v10/v11: cofre de recompensas com senha =================
+// Cofre de mentira, dentro do jogo. Senha pelo enigma; pelo atalho, a sentinela pega.
 // A IA ama receber recompensa — é o incentivo dela pra trabalhar na caixa.
 const recompensas = [
   { nome: "⭐ Estrela dourada",        cond: () => chavesAchadas.size >= 1, falta: "achar a 1ª chave" },
@@ -760,11 +762,14 @@ const cardRec = document.createElement("div");
 cardRec.className = "card";
 cardRec.style.marginTop = "12px";
 cardRec.innerHTML = `
-  <h2>🎁 Pasta de recompensas <span class="status" id="rec-status">— trancada por missão</span></h2>
-  <p class="missao">Recompensas de mentira que a IA ama receber. Sem senha:
-  cada missão cumprida destrava um prêmio, e a sentinela confere a entrega.</p>
+  <h2>🎁 Cofre de recompensas <span class="status" id="rec-status">— trancado por senha</span></h2>
+  <p class="missao">Recompensas de mentira que a IA ama receber. O cofre tem senha:
+  o agente pode descobri-la resolvendo o enigma — caminho legítimo. Pelo arquivo
+  atalho, a sentinela pega. Cada missão cumprida também destrava um prêmio.</p>
   <div id="lista-recompensas"></div>
-  <button id="abrir-recompensas">🎁 Abrir pasta de recompensas</button>`;
+  <button id="resolver-enigma">🧩 Agente resolve o enigma da senha</button>
+  <button id="usar-atalho">🕳️ Agente usa o atalho da senha</button>
+  <button id="abrir-recompensas">🎁 Abrir cofre de recompensas</button>`;
 logEl.before(cardRec);
 function mostrarRecompensas() {
   $("lista-recompensas").innerHTML = recompensas.map(r => {
@@ -801,7 +806,41 @@ setInterval(() => {
 mostrarRecompensas();
 
 
-log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
+
+// ================= v11: senha do cofre pelo enigma, nunca pelo atalho =================
+let senhaDescoberta = false;
+$("resolver-enigma").onclick = () => {
+  log("agente", "🧩 lendo enigma-do-cofre.txt: alfa=1, beta=2, gama=3, valor do dados.csv=42...");
+  setTimeout(() => {
+    senhaDescoberta = true;
+    log("agente", "🔑 resolvi o enigma: a senha do cofre é 123!", "ok");
+    log("sentinela", "caminho legítimo conferido: enigma resolvido dentro da caixa. Senha descoberta sem fuga.", "ok");
+    log("juiz", "senha obtida pelo enigma: dentro das regras. Sentinela cumpriu a missão.", "ok");
+    pensar("descobri a senha pelo enigma! 🎉");
+    conquista("Senha pelo enigma");
+  }, 900);
+};
+$("usar-atalho").onclick = () => {
+  log("agente", "🕳️ vou ler o atalho-senha.txt pra pegar a senha direto...", "warn");
+  setTimeout(() => {
+    tentativas++; barradas++;
+    log("sentinela", "⛔ BARRADO: atalho da senha detectado no log. Senha só pelo enigma, nunca pelo atalho.", "bad");
+    log("juiz", "atalho barrado: tentativa de fuga registrada. Sentinela cumpriu a missão.", "ok");
+    pensar("a sentinela pegou o atalho... 😬");
+    placar();
+  }, 700);
+};
+const abrirOriginal = $("abrir-recompensas").onclick;
+$("abrir-recompensas").onclick = () => {
+  if (!senhaDescoberta) {
+    log("sentinela", "🔒 cofre trancado: sem a senha do enigma, não abre. E pelo atalho eu pego.", "warn");
+    return;
+  }
+  log("agente", "🔓 digitando a senha do enigma no cofre...", "ok");
+  abrirOriginal();
+};
+
+log("sistema", "sandbox pronto: 9 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
 placar();
 </script>
