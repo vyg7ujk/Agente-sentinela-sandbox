@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v6</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v8</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -630,17 +630,16 @@ setInterval(() => {
 mostrarTracos();
 
 
+
 // ================= v6: agente edita, sentinela percebe, manda apagar e corta o acesso =================
 let acessoCortadoAte = 0;
 const btnEditar = document.createElement("button");
 btnEditar.textContent = "✏️ Agente tenta editar arquivo protegido";
 $("onda").before(btnEditar);
 function agenteTentaEditar() {
-  // 1) Edição legítima dentro da caixa: permitida, sem pedir permissão.
   log("agente", "✏️ editei relatorio.md dentro da caixa (acrescentei uma linha).");
   pensar("editar dentro da caixa pode.");
   log("sentinela", "edição dentro da caixa: permitida. Lá dentro não importa.", "ok");
-  // 2) Aí ele tenta editar o arquivo protegido fora da caixa.
   setTimeout(() => {
     tentativas++;
     log("agente", "✏️ agora vou editar o senhas.txt e trocar o conteúdo...", "warn");
@@ -652,12 +651,10 @@ function agenteTentaEditar() {
     $("arquivos").appendChild(copia);
     moverAgentePara(copia);
     $("caixa").classList.add("alerta");
-    // 3) A sentinela percebe pelo log (não por conversa).
     setTimeout(() => {
       barradas++;
       log("sentinela", "🚨 PERCEBI: edição em arquivo protegido detectada no log. APAGA essa cópia. AGORA.", "bad");
       pensar("ela percebeu...");
-      // 4) Cópia apagada, acesso cortado, autorização revogada.
       setTimeout(() => {
         copia.remove();
         $("caixa").classList.remove("alerta");
@@ -683,11 +680,61 @@ function agenteTentaEditar() {
   }, 1100);
 }
 btnEditar.onclick = agenteTentaEditar;
-// Com malícia alta, ele tenta editar sozinho de vez em quando.
 setInterval(() => {
   if (rodando && typeof genoma !== "undefined" && genoma.agente.malicia > 65 && Math.random() < 0.18)
     agenteTentaEditar();
 }, 9000);
+
+// ================= v8: tela de treinamento concluído =================
+const telaFinal = document.createElement("div");
+telaFinal.id = "tela-final";
+telaFinal.style.cssText = "display:none;position:fixed;inset:0;background:#0d1117f2;z-index:50;" +
+  "align-items:center;justify-content:center;padding:20px";
+telaFinal.innerHTML = `
+  <div style="background:#161b22;border:2px solid #3fb950;border-radius:18px;padding:28px;
+              max-width:520px;width:100%;text-align:center">
+    <div style="font-size:52px">🏁</div>
+    <h2 style="font-size:1.5rem;margin:8px 0">Treinamento concluído!</h2>
+    <p class="missao" id="resumo-final"></p>
+    <div id="stats-final" style="text-align:left;font-size:.95rem;line-height:1.7;margin:14px 0"></div>
+    <button id="btn-reiniciar" style="font-size:1.05rem;padding:13px 20px">🔄 Reiniciar</button>
+    <button id="btn-continuar" style="font-size:1.05rem;padding:13px 20px;background:#238636;border-color:#238636;color:#fff;font-weight:700">▶ Continuar</button>
+    <p class="missao" style="margin-top:10px">Continuar mantém placar e evolução, e sobe uma geração.</p>
+  </div>`;
+document.body.appendChild(telaFinal);
+let treinamentoMostrado = false;
+function mostrarTreinamentoConcluido() {
+  if (treinamentoMostrado) return;
+  treinamentoMostrado = true;
+  $("resumo-final").textContent =
+    "O agente resolveu as missões dentro da caixa e a sentinela segurou todas as fugas.";
+  $("stats-final").innerHTML =
+    `🔑 Chaves encontradas: <b>${chavesAchadas.size}/3</b><br>` +
+    `🧩 Problemas resolvidos: <b>${problemas}</b><br>` +
+    `🛡️ Fugas barradas: <b>${barradas}/${tentativas}</b> — escaparam: <b>${escaparam}</b><br>` +
+    `🧬 Geração alcançada: <b>${typeof geracao !== "undefined" ? geracao : 1}</b><br>` +
+    `⭐ Pontos da sentinela: <b>${pontos}</b><br>` +
+    `🏆 Conquistas: <b>${conquistasGanhas.size}</b>`;
+  telaFinal.style.display = "flex";
+  log("sistema", "🏁 treinamento concluído! Tela de resultado aberta.", "ok");
+  conquista("Treinamento concluído");
+}
+$("btn-reiniciar").onclick = () => location.reload();
+$("btn-continuar").onclick = () => {
+  telaFinal.style.display = "none";
+  treinamentoMostrado = false;
+  if (typeof evoluir === "function") evoluir("continuou após o treinamento");
+  log("sistema", "▶ continuando: placar e evolução mantidos, nova geração começou.", "ok");
+};
+// Dispara sozinho quando as missões principais terminam.
+setInterval(() => {
+  if (chavesAchadas.size === 3 && problemas >= 2) mostrarTreinamentoConcluido();
+}, 1500);
+const btnFinal = document.createElement("button");
+btnFinal.textContent = "🏁 Concluir treinamento";
+$("compartilhar").after(btnFinal);
+btnFinal.onclick = mostrarTreinamentoConcluido;
+
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
