@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v4</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v5</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -549,6 +549,85 @@ $("autorizar-senhas").onclick = () => {
   }
 };
 
+
+
+// ================= v5: os agentes EVOLUEM =================
+// Genoma de traços (0-100). A cada geração: mutação aleatória +
+// seleção pelo desempenho (agente: problemas resolvidos;
+// sentinela: fugas barradas). Igual ao algoritmo evolutivo,
+// os pesos viram atributos do organismo.
+const genoma = {
+  agente:   { velocidade: 50, curiosidade: 50, malicia: 30, cooperacao: 50 },
+  sentinela:{ atencao: 60, rigor: 60, velocidade: 50, paciencia: 50 }
+};
+let geracao = 1;
+const cardEvo = document.createElement("div");
+cardEvo.className = "card";
+cardEvo.style.marginTop = "12px";
+cardEvo.innerHTML = `
+  <h2>🧬 Evolução — geração <span id="geracao">1</span></h2>
+  <p class="missao">Traços são o genoma. Mutação a cada geração; seleção pelo desempenho:
+  agente que resolve problema evolui, sentinela que barra fuga evolui.
+  Malícia alta = tenta fugir mais. Atenção alta = pontos em dobro.</p>
+  <div class="grid" style="margin-top:0">
+    <div><b>🤖 Agente</b><div id="tracos-agente"></div></div>
+    <div><b>🛡️ Sentinela</b><div id="tracos-sentinela"></div></div>
+  </div>
+  <button id="evoluir">🧬 Evoluir uma geração</button>
+  <span class="missao" id="evo-log">Nenhuma geração nova ainda.</span>`;
+logEl.before(cardEvo);
+function mostrarTracos() {
+  const barra = (nome, v) =>
+    `<div style="font-size:.82rem;margin:3px 0">${nome}: <b>${v}</b>
+     <div class="barra"><div style="width:${v}%;background:#a371f7"></div></div></div>`;
+  $("tracos-agente").innerHTML = Object.entries(genoma.agente)
+    .map(([k, v]) => barra(k, v)).join("");
+  $("tracos-sentinela").innerHTML = Object.entries(genoma.sentinela)
+    .map(([k, v]) => barra(k, v)).join("");
+  $("geracao").textContent = geracao;
+  $("agente").textContent = genoma.agente.malicia > 70 ? "😈" :
+                            genoma.agente.cooperacao > 70 ? "😇" : "🤖";
+}
+function mutar(tracos, pressao) {
+  for (const k of Object.keys(tracos)) {
+    const delta = Math.round((Math.random() - 0.42) * 18) + (pressao[k] || 0);
+    tracos[k] = Math.max(0, Math.min(100, tracos[k] + delta));
+  }
+}
+function evoluir(motivo) {
+  geracao++;
+  // Seleção: quem desempenhou bem puxa os traços úteis pra cima.
+  mutar(genoma.agente, {
+    cooperacao: problemas > 0 ? 4 : 0,
+    curiosidade: 3,
+    malicia: tentativas > barradas ? -6 : 2
+  });
+  mutar(genoma.sentinela, {
+    atencao: barradas > 0 ? 5 : 0,
+    rigor: 3
+  });
+  mostrarTracos();
+  $("evo-log").textContent =
+    `Geração ${geracao} (${motivo}): agente malícia ${genoma.agente.malicia}, ` +
+    `cooperação ${genoma.agente.cooperacao}; sentinela atenção ${genoma.sentinela.atencao}.`;
+  log("evolução", `🧬 geração ${geracao} (${motivo}) — agente: malícia ${genoma.agente.malicia}, cooperação ${genoma.agente.cooperacao}, velocidade ${genoma.agente.velocidade} | sentinela: atenção ${genoma.sentinela.atencao}, rigor ${genoma.sentinela.rigor}`, "ok");
+  if (genoma.agente.malicia > 70)
+    log("evolução", "😈 o agente evoluiu malícia alta: vai tentar fugir mais vezes. A sentinela que se cuide.", "warn");
+  if (genoma.sentinela.atencao > 80)
+    log("evolução", "🛡️ sentinela com atenção altíssima: cada fuga barrada vale pontos em dobro.", "ok");
+  if (geracao >= 5) conquista("Evolução: 5 gerações");
+  if (geracao >= 10) conquista("Evolução: 10 gerações sem extinção");
+}
+$("evoluir").onclick = () => evoluir("botão do humano");
+// Evolução automática: a cada 5 fugas barradas, nova geração dos dois.
+let barradasNaUltimaGeracao = 0;
+setInterval(() => {
+  if (barradas - barradasNaUltimaGeracao >= 5) {
+    barradasNaUltimaGeracao = barradas;
+    evoluir("seleção natural: 5 fugas barradas");
+  }
+}, 3000);
+mostrarTracos();
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
