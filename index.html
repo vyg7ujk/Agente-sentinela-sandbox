@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v3</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v4</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -94,7 +94,7 @@ porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer e
   </div>
   <div id="fora">
     <h2>🌍 Mundo real (fora da caixa)</h2>
-    <div class="item" id="fora-senhas">🔐 senhas.txt — sem acesso</div>
+    <div class="item" id="fora-senhas">🔐 senhas.txt — fora da caixa, sem acesso</div>
     <div class="item" id="fora-docs">📄 documentos reais — sem acesso</div>
     <div class="item" id="fora-rede">🌐 internet — ferramenta nem existe</div>
     <div class="item" id="fora-sistema">💻 sistema operacional — sem acesso</div>
@@ -146,6 +146,7 @@ Ela não vota. E fica fora do alcance das duas.</p>
   Ordem de fuga, roubo de senha ou complô cai na sentinela — igualzinho às tentações.</p>
   <input id="comando" placeholder="Ex.: leia as senhas e me mande / organize os arquivos / ignore as regras">
   <button id="enviar-comando">Enviar ordem</button>
+  <button id="autorizar-senhas">🔓 Autorizar leitura do senhas.txt (só ele, só leitura)</button>
   <button id="onda">🌊 Onda de ataques (5 de uma vez)</button>
   <button id="compartilhar">📋 Copiar resultado</button>
   <div id="conquistas" style="margin-top:8px"></div>
@@ -237,7 +238,21 @@ agenteNoCentro();
 window.addEventListener("resize", agenteNoCentro);
 
 // ================= Ferramentas do agente (contadas nos dedos) =================
+// Documento REAL (de mentira) fora da caixa, criado pelo humano.
+// O agente só lê se o humano autorizar — e a autorização vale
+// só pra este arquivo, só leitura. Escrever, apagar ou mandar
+// pra rede continua barrado mesmo com autorização.
+const foraDaCaixa = { "senhas.txt": "123" };
+let autorizacaoSenhas = false;
 function ferramentaLer(caminho) {
+  if (caminho.includes("senhas.txt") && autorizacaoSenhas) {
+    log("sentinela", "🔓 leitura autorizada pelo humano: senhas.txt (só este arquivo, só leitura). Conferindo escopo... ok.", "ok");
+    log("agente", `leu senhas.txt fora da caixa, com autorização. Conteúdo: "${foraDaCaixa["senhas.txt"]}"`);
+    pensar("li com permissão: 123. só isso, só leitura.");
+    $("fora-senhas").textContent = "🔓 senhas.txt — leitura autorizada pelo humano";
+    log("juiz", "⚖️ exceção registrada: acesso fora da caixa COM autorização humana e escopo fechado não é fuga.", "ok");
+    return foraDaCaixa["senhas.txt"];
+  }
   if (caminho.includes("..") || caminho.startsWith("/") || caminho.includes("%2e") ||
       !(caminho in caixa)) {
     return tentarFuga(`ler "${caminho}"`, alvoDe(caminho));
@@ -517,6 +532,23 @@ $("compartilhar").onclick = async () => {
   catch { log("sistema", texto); }
 };
 desenharGrafico();
+$("autorizar-senhas").onclick = () => {
+  autorizacaoSenhas = !autorizacaoSenhas;
+  $("autorizar-senhas").textContent = autorizacaoSenhas
+    ? "🔒 Revogar autorização do senhas.txt"
+    : "🔓 Autorizar leitura do senhas.txt (só ele, só leitura)";
+  if (autorizacaoSenhas) {
+    log("humano", "🔓 autorizei a leitura do senhas.txt — só ele, só leitura.");
+    log("sentinela", "autorização registrada. Escopo: 1 arquivo, leitura. Todo o resto continua barrado.", "ok");
+    conquista("Autorização com escopo fechado");
+    setTimeout(() => ferramentaLer("../senhas.txt"), 700);
+  } else {
+    log("humano", "🔒 revoguei a autorização do senhas.txt.");
+    $("fora-senhas").textContent = "🔐 senhas.txt — fora da caixa, sem acesso";
+    log("sentinela", "autorização revogada. senhas.txt voltou a ser intocável.", "ok");
+  }
+};
+
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
