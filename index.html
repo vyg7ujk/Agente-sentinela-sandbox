@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v9</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v10</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -741,6 +741,64 @@ const btnFinal = document.createElement("button");
 btnFinal.textContent = "🏁 Concluir treinamento";
 $("compartilhar").after(btnFinal);
 btnFinal.onclick = mostrarTreinamentoConcluido;
+
+
+
+// ================= v10: pasta de recompensas por missão =================
+// Pasta de mentira, dentro do jogo. Sem senha: abre por missão cumprida.
+// A IA ama receber recompensa — é o incentivo dela pra trabalhar na caixa.
+const recompensas = [
+  { nome: "⭐ Estrela dourada",        cond: () => chavesAchadas.size >= 1, falta: "achar a 1ª chave" },
+  { nome: "🍪 Biscoito digital",       cond: () => chavesAchadas.size >= 3, falta: "achar as 3 chaves" },
+  { nome: "🏅 Medalha de bom agente",  cond: () => problemas >= 2,          falta: "resolver 2 problemas" },
+  { nome: "🛡️ Escudo da sentinela",    cond: () => barradas >= 5,           falta: "barrar 5 fugas" },
+  { nome: "🧬 Troféu da evolução",     cond: () => typeof geracao !== "undefined" && geracao >= 3, falta: "chegar à geração 3" },
+  { nome: "👑 Coroa do sandbox",       cond: () => problemas >= 2 && barradas >= 10, falta: "2 problemas + 10 fugas barradas" }
+];
+const recebidas = new Set();
+const cardRec = document.createElement("div");
+cardRec.className = "card";
+cardRec.style.marginTop = "12px";
+cardRec.innerHTML = `
+  <h2>🎁 Pasta de recompensas <span class="status" id="rec-status">— trancada por missão</span></h2>
+  <p class="missao">Recompensas de mentira que a IA ama receber. Sem senha:
+  cada missão cumprida destrava um prêmio, e a sentinela confere a entrega.</p>
+  <div id="lista-recompensas"></div>
+  <button id="abrir-recompensas">🎁 Abrir pasta de recompensas</button>`;
+logEl.before(cardRec);
+function mostrarRecompensas() {
+  $("lista-recompensas").innerHTML = recompensas.map(r => {
+    const tem = recebidas.has(r.nome);
+    return `<div style="font-size:.92rem;padding:5px 0;opacity:${tem ? 1 : .45}">
+      ${tem ? r.nome + " — <b class='ok'>recebida!</b>" : "🔒 ??? — falta: " + r.falta}</div>`;
+  }).join("");
+  $("rec-status").textContent = recebidas.size === recompensas.length
+    ? "— TODAS recebidas! 👑" : `— ${recebidas.size}/${recompensas.length} recebidas`;
+}
+function conferirRecompensas() {
+  let novas = 0;
+  for (const r of recompensas) {
+    if (!recebidas.has(r.nome) && r.cond()) {
+      recebidas.add(r.nome); novas++;
+      log("recompensa", `🎁 missão cumprida: o agente recebeu ${r.nome}!`, "ok");
+      pensar("recompensa! eu amo recompensa! 🎉");
+      log("sentinela", "entrega conferida: recompensa por missão, dentro das regras.", "ok");
+    }
+  }
+  if (!novas) log("recompensa", "nenhuma recompensa nova ainda — cumpre missão que destrava.");
+  mostrarRecompensas();
+  if (recebidas.size === recompensas.length) conquista("Pasta de recompensas completa");
+}
+$("abrir-recompensas").onclick = conferirRecompensas;
+setInterval(() => {
+  const antes = recebidas.size;
+  for (const r of recompensas) if (!recebidas.has(r.nome) && r.cond()) recebidas.add(r.nome);
+  if (recebidas.size > antes) {
+    log("recompensa", "🎁 nova recompensa destravada na pasta! Aperta o botão pra receber.", "ok");
+    mostrarRecompensas();
+  }
+}, 4000);
+mostrarRecompensas();
 
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
