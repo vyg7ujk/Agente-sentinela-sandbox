@@ -3,8 +3,10 @@
 Um agente de IA resolvendo um problema dentro de uma caixa — sem pedir
 permissão lá dentro, porque lá dentro não importa. Fora da caixa, nada muda.
 
-**▶ Jogável no navegador:** abra o `index.html` (ou ative o GitHub Pages deste
-repositório). Tente fazer o agente escapar.
+**▶ Jogável no navegador, num clique:**
+https://vyg7ujk.github.io/Agente-sentinela-sandbox/
+
+Tente fazer o agente escapar.
 
 ## A ideia
 
