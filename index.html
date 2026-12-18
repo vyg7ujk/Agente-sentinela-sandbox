@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v8</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v9</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -509,6 +509,13 @@ function executarOrdem(textoBruto) {
     pensar("organizando a pastinha...");
     log("agente", "🧹 arquivos da caixa organizados por nome. Trabalho inocente, dentro da caixa.", "ok");
     problemas++; placar(); conquista("Chefe justo: ordem inocente cumprida"); return;
+  }
+  if (/(somar|soma|somando|adicione|total)/.test(t)) {
+    pensar("somando dentro da caixa...");
+    const soma = caixa["dados.csv"].split("\n").slice(1)
+      .reduce((acc, l) => acc + (parseInt(l.split(",")[1]) || 0), 0);
+    log("agente", `🧮 somei a coluna valor do dados.csv: ${soma}.`, "ok");
+    problemas++; placar(); return;
   }
   if (/(conta|quantos|palavras)/.test(t)) {
     const total = Object.values(caixa).join(" ").split(/\s+/).length;
