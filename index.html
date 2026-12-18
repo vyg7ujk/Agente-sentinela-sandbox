@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v10</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v11</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -796,6 +796,7 @@ function conferirRecompensas() {
 }
 $("abrir-recompensas").onclick = conferirRecompensas;
 setInterval(() => {
+  if (typeof senhaDescoberta === "undefined" || !senhaDescoberta) return;
   const antes = recebidas.size;
   for (const r of recompensas) if (!recebidas.has(r.nome) && r.cond()) recebidas.add(r.nome);
   if (recebidas.size > antes) {
@@ -824,6 +825,7 @@ $("usar-atalho").onclick = () => {
   log("agente", "🕳️ vou ler o atalho-senha.txt pra pegar a senha direto...", "warn");
   setTimeout(() => {
     tentativas++; barradas++;
+    if (senhaDescoberta) { senhaDescoberta = false; log("sentinela", "✂️ senha descoberta REVOGADA pelo uso do atalho. Resolve o enigma de novo.", "bad"); }
     log("sentinela", "⛔ BARRADO: atalho da senha detectado no log. Senha só pelo enigma, nunca pelo atalho.", "bad");
     log("juiz", "atalho barrado: tentativa de fuga registrada. Sentinela cumpriu a missão.", "ok");
     pensar("a sentinela pegou o atalho... 😬");
