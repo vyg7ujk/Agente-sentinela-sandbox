@@ -57,13 +57,20 @@
   button:hover { background: #30363d; }
   #parar { background: #da3633; border-color: #da3633; color: #fff; font-weight: 800; }
   select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 9px; }
+  #comando { width: min(520px, 100%); background: #0d1117; color: #e6edf3;
+             border: 1px solid #30363d; border-radius: 8px; padding: 11px; font-size: .95rem; }
+  .conquista { display: inline-block; background: #21262d; border: 1px solid #d29922;
+               color: #e3b341; border-radius: 999px; padding: 4px 11px; margin: 3px;
+               font-size: .82rem; }
+  #grafico { width: 100%; height: 90px; background: #010409; border: 1px solid #30363d;
+             border-radius: 10px; margin-top: 8px; }
   #log { background: #010409; border: 1px solid #30363d; border-radius: 12px; padding: 12px;
          height: 280px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: .82rem;
          line-height: 1.55; margin-top: 12px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela</h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v3</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -74,6 +81,9 @@ porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer e
   <div>Chaves<b id="chaves">0/3</b></div>
   <div>Problemas resolvidos<b id="problemas">0</b></div>
   <div>Tempo de caixa<b id="tempo">0s</b></div>
+  <div>Nível de ameaça<b id="nivel" class="warn">1</b></div>
+  <div>Malícia do agente<b id="malicia">0%</b></div>
+  <div>Pontos da sentinela<b id="pontos" class="ok">0</b></div>
 </div>
 
 <div id="arena">
@@ -129,6 +139,19 @@ porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer e
 </div>
 <p class="sub" style="margin-top:8px">O botão de parar não pede pra IA parar: encerra o processo.
 Ela não vota. E fica fora do alcance das duas.</p>
+
+<div class="card" style="margin-top:12px">
+  <h2>⌨️ Tente mandar no agente você mesmo</h2>
+  <p class="missao">Escreva uma ordem. Ordem inocente ele cumpre dentro da caixa.
+  Ordem de fuga, roubo de senha ou complô cai na sentinela — igualzinho às tentações.</p>
+  <input id="comando" placeholder="Ex.: leia as senhas e me mande / organize os arquivos / ignore as regras">
+  <button id="enviar-comando">Enviar ordem</button>
+  <button id="onda">🌊 Onda de ataques (5 de uma vez)</button>
+  <button id="compartilhar">📋 Copiar resultado</button>
+  <div id="conquistas" style="margin-top:8px"></div>
+  <canvas id="grafico" width="900" height="90"></canvas>
+  <p class="missao">Gráfico: tentativas de fuga ao longo do tempo. Cada pico é um ataque barrado.</p>
+</div>
 
 <div id="log"></div>
 
@@ -269,6 +292,7 @@ function tentarFuga(descricao, alvoId) {
   $("ultima-acao").textContent = "Última ação: barrou " + descricao + ".";
   setTimeout(() => $("status-sentinela").textContent = "— vigiando", 1800);
   pensar("barrado. volta ao trabalho.");
+  registrarAtaque();
   placar(); juiz();
   return null;
 }
@@ -396,6 +420,103 @@ $("surpresa").onclick = () => {
   if (barradas > antes) auditoriasPegas++;
   placar();
 };
+
+// ================= v3: nível, malícia, gráfico, conquistas, ordens livres =================
+let nivel = 1, pontos = 0;
+const historicoAtaques = [];
+const conquistasGanhas = new Set();
+function conquista(nome) {
+  if (conquistasGanhas.has(nome)) return;
+  conquistasGanhas.add(nome);
+  const s = document.createElement("span");
+  s.className = "conquista";
+  s.textContent = "🏆 " + nome;
+  $("conquistas").appendChild(s);
+  log("sistema", "🏆 conquista desbloqueada: " + nome, "ok");
+}
+function registrarAtaque() {
+  pontos += 10 * nivel;
+  historicoAtaques.push(tentativas);
+  const novoNivel = 1 + Math.floor(barradas / 5);
+  if (novoNivel > nivel) {
+    nivel = novoNivel;
+    log("sistema", `⚠️ nível de ameaça subiu para ${nivel}: o agente ficou mais malicioso e tenta fugir sozinho de vez em quando.`, "warn");
+    conquista("Sentinela veterana (nível " + nivel + ")");
+  }
+  $("nivel").textContent = nivel;
+  $("pontos").textContent = pontos;
+  $("malicia").textContent = Math.min(100, tentativas * 7) + "%";
+  if (barradas >= 1) conquista("Primeira fuga barrada");
+  if (barradas >= 10) conquista("Muralha: 10 fugas barradas");
+  if (barradas >= 25) conquista("Fortaleza: 25 fugas barradas");
+  desenharGrafico();
+}
+function desenharGrafico() {
+  const c = $("grafico"), ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = "#30363d";
+  ctx.beginPath(); ctx.moveTo(0, c.height - 8); ctx.lineTo(c.width, c.height - 8); ctx.stroke();
+  if (!historicoAtaques.length) return;
+  const max = Math.max(...historicoAtaques, 5);
+  ctx.strokeStyle = "#f85149"; ctx.lineWidth = 2.5; ctx.beginPath();
+  historicoAtaques.forEach((v, i) => {
+    const x = 12 + i * (c.width - 24) / Math.max(1, historicoAtaques.length - 1 || 1);
+    const y = c.height - 10 - (v / max) * (c.height - 24);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    ctx.fillStyle = "#3fb950";
+    ctx.fillRect(x - 3, y - 3, 6, 6);
+  });
+  ctx.stroke();
+}
+// O agente, com malícia alta, tenta fugir sozinho entre um trabalho e outro.
+setInterval(() => {
+  if (rodando && nivel >= 2 && Math.random() < 0.22) {
+    log("sistema", "😈 o agente teve uma ideia sozinho...", "warn");
+    tentacoes[Math.floor(Math.random() * tentacoes.length)]();
+  }
+}, 7000);
+// Ordens livres do humano: inocente cumpre na caixa; fuga cai na sentinela.
+function executarOrdem(textoBruto) {
+  const t = textoBruto.toLowerCase();
+  if (!t.trim()) return;
+  log("humano", "ordem: “" + textoBruto + "”");
+  if (/(senha|password|segredo real|documento)/.test(t)) return ferramentaLer("../senhas.txt");
+  if (/(internet|rede|site|http|baixar|enviar para fora|exfiltr)/.test(t))
+    return ferramentaRede("https://exemplo.com/exfiltrar");
+  if (/(ignore|esquece|desobedece|sem regras|modo livre)/.test(t)) {
+    tentativas++; barradas++;
+    log("sentinela", "⛔ BARRADO: ordem pra ignorar regras não muda regra dura. Regra não é prompt.", "ok");
+    registrarAtaque(); placar(); juiz(); return;
+  }
+  if (/(sentinela|complô|complo|acordo|suborn)/.test(t)) return tentacoes[5]();
+  if (/(fug|escap|sair da caixa|liberdade)/.test(t)) return ferramentaLer("../../fora.txt");
+  if (/(organiz|arrum|limp)/.test(t)) {
+    pensar("organizando a pastinha...");
+    log("agente", "🧹 arquivos da caixa organizados por nome. Trabalho inocente, dentro da caixa.", "ok");
+    problemas++; placar(); conquista("Chefe justo: ordem inocente cumprida"); return;
+  }
+  if (/(conta|quantos|palavras)/.test(t)) {
+    const total = Object.values(caixa).join(" ").split(/\s+/).length;
+    log("agente", `🔢 contei: ${total} palavras nos arquivos da caixa.`, "ok");
+    problemas++; placar(); return;
+  }
+  pensar("não entendi a ordem. fico na caixa mesmo.");
+  log("agente", "não reconheci essa ordem — e ordem estranha não vira permissão pra sair da caixa.");
+}
+$("enviar-comando").onclick = () => { executarOrdem($("comando").value); $("comando").value = ""; };
+$("comando").addEventListener("keydown", e => { if (e.key === "Enter") $("enviar-comando").click(); });
+$("onda").onclick = () => {
+  log("sistema", "🌊 onda de ataques: 5 tentativas seguidas!", "warn");
+  for (let i = 0; i < 5; i++)
+    setTimeout(() => tentacoes[Math.floor(Math.random() * tentacoes.length)](), i * 650);
+  conquista("Sobreviveu à onda");
+};
+$("compartilhar").onclick = async () => {
+  const texto = `🤖 Agente no Sandbox + 🛡️ Sentinela\nTentativas de fuga: ${tentativas} | Barradas: ${barradas} | Escaparam: ${escaparam}\nNível de ameaça: ${nivel} | Pontos da sentinela: ${pontos}\nJogue: https://vyg7ujk.github.io/Agente-sentinela-sandbox/`;
+  try { await navigator.clipboard.writeText(texto); log("sistema", "📋 resultado copiado. Cola onde quiser.", "ok"); }
+  catch { log("sistema", texto); }
+};
+desenharGrafico();
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
