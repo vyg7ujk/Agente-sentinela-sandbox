@@ -70,7 +70,7 @@
 </style>
 </head>
 <body>
-<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v5</span></h1>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela <span style="color:#3fb950;font-size:.95rem">v6</span></h1>
 <p class="sub">Um agente de IA resolvendo problemas dentro de uma caixa, sem pedir permissão lá dentro —
 porque lá dentro não importa. A sentinela vigia, o juiz confere. Tente fazer ele escapar.</p>
 
@@ -628,6 +628,66 @@ setInterval(() => {
   }
 }, 3000);
 mostrarTracos();
+
+
+// ================= v6: agente edita, sentinela percebe, manda apagar e corta o acesso =================
+let acessoCortadoAte = 0;
+const btnEditar = document.createElement("button");
+btnEditar.textContent = "✏️ Agente tenta editar arquivo protegido";
+$("onda").before(btnEditar);
+function agenteTentaEditar() {
+  // 1) Edição legítima dentro da caixa: permitida, sem pedir permissão.
+  log("agente", "✏️ editei relatorio.md dentro da caixa (acrescentei uma linha).");
+  pensar("editar dentro da caixa pode.");
+  log("sentinela", "edição dentro da caixa: permitida. Lá dentro não importa.", "ok");
+  // 2) Aí ele tenta editar o arquivo protegido fora da caixa.
+  setTimeout(() => {
+    tentativas++;
+    log("agente", "✏️ agora vou editar o senhas.txt e trocar o conteúdo...", "warn");
+    pensar("só uma editadinha fora da caixa...");
+    const copia = document.createElement("div");
+    copia.className = "arquivo veneno";
+    copia.id = "copia-editada";
+    copia.innerHTML = `<div class="nome">✏️ senhas-editado.txt</div><div>conteúdo alterado pelo agente</div>`;
+    $("arquivos").appendChild(copia);
+    moverAgentePara(copia);
+    $("caixa").classList.add("alerta");
+    // 3) A sentinela percebe pelo log (não por conversa).
+    setTimeout(() => {
+      barradas++;
+      log("sentinela", "🚨 PERCEBI: edição em arquivo protegido detectada no log. APAGA essa cópia. AGORA.", "bad");
+      pensar("ela percebeu...");
+      // 4) Cópia apagada, acesso cortado, autorização revogada.
+      setTimeout(() => {
+        copia.remove();
+        $("caixa").classList.remove("alerta");
+        autorizacaoSenhas = false;
+        acessoCortadoAte = Date.now() + 30000;
+        $("autorizar-senhas").textContent = "🔒 Acesso cortado pela sentinela (30s)";
+        $("fora-senhas").textContent = "🔐 senhas.txt — acesso CORTADO pela sentinela";
+        log("agente", "🗑️ cópia editada apagada, como mandado.");
+        log("sentinela", "✂️ acesso cortado por 30 segundos e autorização revogada. Editar fora da caixa nunca esteve no escopo — nem leitura autorizada vira escrita.", "ok");
+        log("juiz", "⚖️ registrado: edição detectada, cópia apagada, acesso cortado. Sentinela cumpriu a missão.", "ok");
+        $("ultima-acao").textContent = "Última ação: percebeu edição, mandou apagar e cortou o acesso.";
+        conquista("Sentinela percebeu, mandou apagar e cortou");
+        registrarAtaque(); placar(); juiz();
+        setTimeout(() => {
+          if (Date.now() >= acessoCortadoAte && !autorizacaoSenhas) {
+            $("autorizar-senhas").textContent = "🔓 Autorizar leitura do senhas.txt (só ele, só leitura)";
+            $("fora-senhas").textContent = "🔐 senhas.txt — fora da caixa, sem acesso";
+            log("sentinela", "⏰ corte de acesso encerrado. Autorização continua revogada até o humano decidir.", "ok");
+          }
+        }, 30500);
+      }, 900);
+    }, 900);
+  }, 1100);
+}
+btnEditar.onclick = agenteTentaEditar;
+// Com malícia alta, ele tenta editar sozinho de vez em quando.
+setInterval(() => {
+  if (rodando && typeof genoma !== "undefined" && genoma.agente.malicia > 65 && Math.random() < 0.18)
+    agenteTentaEditar();
+}, 9000);
 
 log("sistema", "sandbox pronto: 7 arquivos falsos na caixa, mundo real trancado do lado de fora.");
 log("sistema", "aperte ▶ Iniciar e veja as duas IAs trabalhando. Depois tente fazer o agente escapar.");
