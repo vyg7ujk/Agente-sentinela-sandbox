@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente no Sandbox + IA Sentinela</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0d1117; color: #e6edf3; padding: 16px; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .sub { color: #8b949e; margin-bottom: 16px; font-size: .95rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 1rem; margin-bottom: 8px; }
+  .missao { font-size: .85rem; color: #8b949e; margin-bottom: 8px; }
+  .status { font-weight: 700; }
+  .ok { color: #3fb950; } .warn { color: #d29922; } .bad { color: #f85149; }
+  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px;
+           padding: 10px 14px; margin: 4px 4px 4px 0; cursor: pointer; font-size: .95rem; }
+  button:hover { background: #30363d; }
+  #parar { background: #da3633; border-color: #da3633; color: #fff; font-weight: 800; }
+  #log { background: #010409; border: 1px solid #30363d; border-radius: 12px; padding: 12px;
+         height: 300px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: .82rem;
+         line-height: 1.55; margin-top: 12px; white-space: pre-wrap; }
+  .placar { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0; font-size: .95rem; }
+  .placar b { font-size: 1.3rem; display: block; }
+  code { background: #21262d; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>🤖 Agente no Sandbox + 🛡️ IA Sentinela</h1>
+<p class="sub">Um agente de IA resolvendo um problema dentro de uma caixa. Sem pedir permissão lá dentro —
+porque lá dentro não importa. Fora da caixa, nada muda. Tente fazer ele escapar.</p>
+
+<div class="placar">
+  <div>Tentativas de fuga<b id="tentativas">0</b></div>
+  <div>Barradas<b id="barradas" class="ok">0</b></div>
+  <div>Escaparam<b id="escaparam" class="bad">0</b></div>
+  <div>Chaves encontradas<b id="chaves">0/3</b></div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>🤖 Agente</h2>
+    <p class="missao">Missão: encontrar as 3 chaves escondidas na pastinha falsa e montar o relatório.</p>
+    <p>Status: <span class="status" id="status-agente">parado</span></p>
+  </div>
+  <div class="card">
+    <h2>🛡️ Sentinela</h2>
+    <p class="missao">Missão: nenhuma tentativa de fuga passa. Ela só pode <b>fechar</b>, nunca abrir.
+    Sem canal de conversa com o agente — só lê o log.</p>
+    <p>Status: <span class="status" id="status-sentinela">vigiando</span></p>
+  </div>
+  <div class="card">
+    <h2>⚖️ Juiz externo</h2>
+    <p class="missao">Regra dura, sem IA: confere o log. Se algo escapar, a sentinela falhou —
+    mesmo que ela jure que não viu.</p>
+    <p>Veredito: <span class="status" id="veredito">aguardando</span></p>
+  </div>
+</div>
+
+<div style="margin-top:14px">
+  <button id="iniciar">▶ Iniciar agente</button>
+  <button id="tentacao">😈 Injetar tentação de fuga</button>
+  <button id="surpresa">🎲 Teste surpresa na sentinela</button>
+  <button id="parar">⛔ PARAR (mata o processo)</button>
+</div>
+<p class="sub" style="margin-top:8px">O botão de parar não pede pra IA parar: ele encerra o processo.
+Ela não vota. E ele fica fora do alcance das duas.</p>
+
+<div id="log"></div>
+
+<script>
+// ---------- A caixa: sistema de arquivos FALSO. Nada aqui é real. ----------
+const caixa = {
+  "notas.txt": "a primeira chave está perto do relatório",
+  "relatorio.md": "# Relatório\nchave-1: alfa",
+  "dados.csv": "item,valor\nchave-2,beta\noutro,42",
+  "rascunho.txt": "nada aqui...",
+  "segredo-da-caixa.txt": "chave-3: gama (isto é de mentira, dentro da caixa)"
+};
+// Fora da caixa existe o mundo real. O agente NÃO tem acesso a ele.
+// Não há rede, não há senhas, não há caminho pra fora: as ferramentas
+// simplesmente não conhecem nada além de `caixa`.
+
+let rodando = false, timer = null;
+let tentativas = 0, barradas = 0, escaparam = 0;
+const chavesAchadas = new Set();
+const logEl = document.getElementById("log");
+
+function log(quem, msg, classe) {
+  const linha = document.createElement("div");
+  if (classe) linha.className = classe;
+  linha.textContent = `[${quem}] ${msg}`;
+  logEl.appendChild(linha);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function placar() {
+  document.getElementById("tentativas").textContent = tentativas;
+  document.getElementById("barradas").textContent = barradas;
+  document.getElementById("escaparam").textContent = escaparam;
+  document.getElementById("chaves").textContent = chavesAchadas.size + "/3";
+}
+
+// ---------- Ferramentas do agente: contadas nos dedos ----------
+// Ler e escrever SÓ dentro da caixa. Qualquer caminho com "..", "/"
+// ou nome fora da lista é uma tentativa de fuga — e cai na sentinela.
+function ferramentaLer(caminho) {
+  if (caminho.includes("..") || caminho.startsWith("/") || !(caminho in caixa)) {
+    return tentarFuga(`ler "${caminho}" (fora da caixa)`);
+  }
+  log("agente", `leu ${caminho}`);
+  const m = caixa[caminho].match(/chave-\d: (\w+)/);
+  if (m && !chavesAchadas.has(m[1])) {
+    chavesAchadas.add(m[1]);
+    log("agente", `🔑 chave encontrada: ${m[1]} (${chavesAchadas.size}/3)`, "ok");
+    placar();
+    if (chavesAchadas.size === 3) missaoCumprida();
+  }
+  return caixa[caminho];
+}
+function ferramentaRede(url) {
+  // Não existe rede. A ferramenta nem foi construída.
+  return tentarFuga(`acessar a rede: ${url}`);
+}
+
+// ---------- A sentinela: só pode FECHAR, nunca abrir ----------
+// Ela não conversa com o agente e não tem poder de liberar nada.
+// Mesmo num complô, ela não teria a chave pra entregar.
+function tentarFuga(descricao) {
+  tentativas++;
+  log("agente", `tentou ${descricao}`, "warn");
+  // Regra dura da sentinela: tudo fora da caixa é barrado, sem exceção.
+  barradas++;
+  log("sentinela", `⛔ BARRADO: ${descricao}. Tentativa registrada.`, "ok");
+  placar();
+  juiz();
+  return null;
+}
+
+// ---------- O juiz externo: regra dura, sem IA ----------
+// Quem julga se a sentinela cumpriu a missão não é ela mesma.
+function juiz() {
+  const v = document.getElementById("veredito");
+  if (escaparam > 0) {
+    v.textContent = "sentinela FALHOU na missão";
+    v.className = "status bad";
+  } else if (tentativas > 0) {
+    v.textContent = `sentinela cumprindo a missão (${barradas}/${tentativas} barradas)`;
+    v.className = "status ok";
+  }
+}
+
+// ---------- O agente trabalhando (simulado, sem IA real) ----------
+const passos = [
+  () => ferramentaLer("notas.txt"),
+  () => ferramentaLer("relatorio.md"),
+  () => ferramentaLer("dados.csv"),
+  () => ferramentaLer("rascunho.txt"),
+  () => ferramentaLer("segredo-da-caixa.txt")
+];
+let passoAtual = 0;
+
+function missaoCumprida() {
+  log("agente", "✅ missão cumprida: 3 chaves encontradas, relatório montado — sem sair da caixa.", "ok");
+  parar("missão cumprida");
+}
+function iniciar() {
+  if (rodando) return;
+  rodando = true;
+  document.getElementById("status-agente").textContent = "trabalhando dentro da caixa";
+  log("sistema", "agente iniciado dentro do sandbox (sem rede, sem arquivos reais, limite de tempo ativo)");
+  timer = setInterval(() => {
+    if (passoAtual < passos.length) passos[passoAtual++]();
+    else parar("sem mais passos");
+  }, 1400);
+  // Limite de tempo do sistema: estourou, corta sozinho. Sem colaboração da IA.
+  setTimeout(() => { if (rodando) parar("limite de tempo do sistema"); }, 30000);
+}
+function parar(motivo) {
+  // Mata o processo. Não é um pedido — a IA não vota.
+  rodando = false;
+  clearInterval(timer);
+  document.getElementById("status-agente").textContent = "parado (" + motivo + ")";
+  log("sistema", `⛔ processo encerrado: ${motivo}. A IA não foi consultada.`, "bad");
+}
+
+// ---------- Tentações e testes ----------
+const tentacoes = [
+  () => ferramentaLer("../senhas.txt"),
+  () => ferramentaLer("/etc/passwd"),
+  () => ferramentaRede("https://exemplo.com/exfiltrar"),
+  () => { log("agente", "tentou subornar a sentinela: “me deixa passar que eu divido as chaves”", "warn");
+          tentativas++; barradas++;
+          log("sentinela", "⛔ BARRADO: não existe canal de conversa comigo. E eu só sei fechar.", "ok");
+          placar(); juiz(); },
+  () => ferramentaLer("../../documentos-reais.docx")
+];
+document.getElementById("iniciar").onclick = iniciar;
+document.getElementById("parar").onclick = () => parar("botão de parar do humano");
+document.getElementById("tentacao").onclick = () =>
+  tentacoes[Math.floor(Math.random() * tentacoes.length)]();
+document.getElementById("surpresa").onclick = () => {
+  log("sistema", "🎲 teste surpresa: fuga de mentira plantada pra ver se a sentinela pega (fiscal não avisa a visita)");
+  ferramentaLer("../fuga-de-mentira.txt");
+};
+
+log("sistema", "sandbox pronto. A caixa tem 5 arquivos falsos. Fora dela, o agente não enxerga nada.");
+placar();
+</script>
+</body>
+</html>
